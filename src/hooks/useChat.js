@@ -11,7 +11,7 @@ const MOCK_RESPONSES = [
 
 export function useChat() {
   const [conversations, setConversations] = useState(CONVERSATIONS);
-  const [activeConversationId, setActiveConversationId] = useState(CONVERSATIONS[0].id);
+  const [activeConversationId, setActiveConversationId] = useState(null);
   const [isTyping, setIsTyping] = useState(false);
 
   const activeConversation = conversations.find((c) => c.id === activeConversationId);
@@ -19,26 +19,43 @@ export function useChat() {
   const sendMessage = useCallback(
     async (content) => {
       if (!content.trim()) return;
+      const trimmedContent = content.trim();
+      const targetConversationId = activeConversationId ?? uuidv4();
 
       const userMessage = {
         id: uuidv4(),
         role: 'user',
-        content: content.trim(),
+        content: trimmedContent,
         timestamp: new Date(),
       };
 
-      setConversations((prev) =>
-        prev.map((conv) =>
-          conv.id === activeConversationId
+      setConversations((prev) => {
+        if (!activeConversationId) {
+          return [
+            {
+              id: targetConversationId,
+              title: 'New Conversation',
+              preview: trimmedContent,
+              timestamp: new Date(),
+              unread: 0,
+              messages: [userMessage],
+            },
+            ...prev,
+          ];
+        }
+
+        return prev.map((conv) =>
+          conv.id === targetConversationId
             ? {
                 ...conv,
                 messages: [...conv.messages, userMessage],
-                preview: content.trim(),
+                preview: trimmedContent,
                 timestamp: new Date(),
               }
             : conv
-        )
-      );
+        );
+      });
+      setActiveConversationId(targetConversationId);
 
       setIsTyping(true);
 
@@ -53,7 +70,7 @@ export function useChat() {
 
       setConversations((prev) =>
         prev.map((conv) =>
-          conv.id === activeConversationId
+          conv.id === targetConversationId
             ? {
                 ...conv,
                 messages: [...conv.messages, botResponse],
@@ -71,6 +88,7 @@ export function useChat() {
 
   const deleteMessage = useCallback(
     (messageId) => {
+      if (!activeConversationId) return;
       setConversations((prev) =>
         prev.map((conv) =>
           conv.id === activeConversationId
@@ -83,6 +101,7 @@ export function useChat() {
   );
 
   const clearConversation = useCallback(() => {
+    if (!activeConversationId) return;
     setConversations((prev) =>
       prev.map((conv) =>
         conv.id === activeConversationId ? { ...conv, messages: [] } : conv
@@ -108,7 +127,7 @@ export function useChat() {
       setConversations((prev) => prev.filter((c) => c.id !== convId));
       if (activeConversationId === convId) {
         const remaining = conversations.filter((c) => c.id !== convId);
-        if (remaining.length > 0) setActiveConversationId(remaining[0].id);
+        setActiveConversationId(remaining.length > 0 ? remaining[0].id : null);
       }
     },
     [activeConversationId, conversations]
